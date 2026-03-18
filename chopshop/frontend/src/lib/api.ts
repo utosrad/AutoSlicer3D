@@ -1,55 +1,39 @@
-const API_BASE =
-  (typeof import.meta !== "undefined" &&
-    (import.meta as { env?: { VITE_API_BASE?: string } }).env?.VITE_API_BASE) ||
-  "/api";
+const API_BASE = "/api";
 
 export type UploadResponse = {
   model_id: string;
 };
 
-export type ChunkDimensions = {
-  x: number;
-  y: number;
-  z: number;
-};
-
 export type ChunkInfo = {
   id: string;
+  grid_pos: [number, number, number];
+  dimensions_mm: [number, number, number];
   stl_url: string;
-  dimensions: ChunkDimensions;
-  est_time_seconds: number;
+  estimated_minutes: number;
   filament_grams: number;
+  status: string;
 };
 
 export type SplitResult = {
   model_id: string;
-  total_time_seconds: number;
-  total_filament_grams: number;
-  chunk_count: number;
+  total_chunks: number;
+  total_estimated_minutes: number;
+  chunks: ChunkInfo[];
 };
-
-export type ProgressState =
-  | "pending"
-  | "splitting"
-  | "ready"
-  | "printing"
-  | "done"
-  | "error";
 
 export type ProgressResponse = {
   model_id: string;
-  state: ProgressState;
-  completed_chunks: number;
-  total_chunks: number;
-  eta_seconds?: number;
-  message?: string;
+  chunks_done: number;
+  chunks_total: number;
+  pct_complete: number;
+  estimated_remaining_minutes: number;
 };
 
 export async function uploadModel(file: File): Promise<UploadResponse> {
   const form = new FormData();
   form.append("file", file);
 
-  const res = await fetch(`${API_BASE}/models`, {
+  const res = await fetch(`${API_BASE}/upload`, {
     method: "POST",
     body: form,
   });
@@ -63,10 +47,8 @@ export async function uploadModel(file: File): Promise<UploadResponse> {
 
 export async function splitModel(modelId: string): Promise<SplitResult> {
   const res = await fetch(
-    `${API_BASE}/models/${encodeURIComponent(modelId)}/split`,
-    {
-      method: "POST",
-    },
+    `${API_BASE}/split/${encodeURIComponent(modelId)}`,
+    { method: "POST" },
   );
 
   if (!res.ok) {
@@ -78,7 +60,7 @@ export async function splitModel(modelId: string): Promise<SplitResult> {
 
 export async function getChunks(modelId: string): Promise<ChunkInfo[]> {
   const res = await fetch(
-    `${API_BASE}/models/${encodeURIComponent(modelId)}/chunks`,
+    `${API_BASE}/chunks/${encodeURIComponent(modelId)}`,
   );
 
   if (!res.ok) {
@@ -94,14 +76,10 @@ export async function updateChunkStatus(
   status: string,
 ): Promise<void> {
   const res = await fetch(
-    `${API_BASE}/models/${encodeURIComponent(modelId)}/chunks/${encodeURIComponent(
-      chunkId,
-    )}/status`,
+    `${API_BASE}/chunks/${encodeURIComponent(modelId)}/${encodeURIComponent(chunkId)}/status`,
     {
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     },
   );
@@ -111,11 +89,9 @@ export async function updateChunkStatus(
   }
 }
 
-export async function getProgress(
-  modelId: string,
-): Promise<ProgressResponse> {
+export async function getProgress(modelId: string): Promise<ProgressResponse> {
   const res = await fetch(
-    `${API_BASE}/models/${encodeURIComponent(modelId)}/progress`,
+    `${API_BASE}/progress/${encodeURIComponent(modelId)}`,
   );
 
   if (!res.ok) {
@@ -124,4 +100,3 @@ export async function getProgress(
 
   return (await res.json()) as ProgressResponse;
 }
-

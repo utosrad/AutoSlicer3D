@@ -16,7 +16,9 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=[
             "http://localhost:5173",
-            "https://localhost:5173",
+            "http://localhost:5174",
+            "http://localhost:5175",
+            "http://localhost:5176",
         ],
         allow_credentials=True,
         allow_methods=["*"],

@@ -168,18 +168,12 @@ export function SplitView({ modelId, onStartPrinting }: Props) {
               <div className="grid grid-cols-2 gap-2 text-xs sm:text-sm">
                 <div>
                   <div className="text-gray-400">Total chunks</div>
-                  <div className="font-medium">{split.chunk_count}</div>
+                  <div className="font-medium">{split.total_chunks}</div>
                 </div>
                 <div>
                   <div className="text-gray-400">Total time</div>
                   <div className="font-medium">
-                    {Math.round(split.total_time_seconds / 60)} min
-                  </div>
-                </div>
-                <div>
-                  <div className="text-gray-400">Total filament</div>
-                  <div className="font-medium">
-                    {split.total_filament_grams.toFixed(1)} g
+                    {Math.round(split.total_estimated_minutes)} min
                   </div>
                 </div>
               </div>
@@ -208,19 +202,19 @@ export function SplitView({ modelId, onStartPrinting }: Props) {
                   <div>
                     <div className="text-gray-400">Width</div>
                     <div className="font-medium">
-                      {selectedChunk.dimensions.x.toFixed(1)} mm
+                      {selectedChunk.dimensions_mm[0].toFixed(1)} mm
                     </div>
                   </div>
                   <div>
                     <div className="text-gray-400">Depth</div>
                     <div className="font-medium">
-                      {selectedChunk.dimensions.y.toFixed(1)} mm
+                      {selectedChunk.dimensions_mm[1].toFixed(1)} mm
                     </div>
                   </div>
                   <div>
                     <div className="text-gray-400">Height</div>
                     <div className="font-medium">
-                      {selectedChunk.dimensions.z.toFixed(1)} mm
+                      {selectedChunk.dimensions_mm[2].toFixed(1)} mm
                     </div>
                   </div>
                 </div>
@@ -228,7 +222,7 @@ export function SplitView({ modelId, onStartPrinting }: Props) {
                   <div>
                     <div className="text-gray-400">Print time</div>
                     <div className="font-medium">
-                      {Math.round(selectedChunk.est_time_seconds / 60)} min
+                      {Math.round(selectedChunk.estimated_minutes)} min
                     </div>
                   </div>
                   <div>
@@ -273,13 +267,13 @@ export function SplitView({ modelId, onStartPrinting }: Props) {
                           {chunk.id}
                         </span>
                         <span className="text-[11px] text-gray-400">
-                          {chunk.dimensions.x.toFixed(0)}×
-                          {chunk.dimensions.y.toFixed(0)}×
-                          {chunk.dimensions.z.toFixed(0)} mm
+                          {chunk.dimensions_mm[0].toFixed(0)}×
+                          {chunk.dimensions_mm[1].toFixed(0)}×
+                          {chunk.dimensions_mm[2].toFixed(0)} mm
                         </span>
                       </div>
                       <div className="text-right text-[11px] text-gray-300">
-                        <div>{Math.round(chunk.est_time_seconds / 60)} min</div>
+                        <div>{Math.round(chunk.estimated_minutes)} min</div>
                         <div>{chunk.filament_grams.toFixed(0)} g</div>
                       </div>
                     </li>

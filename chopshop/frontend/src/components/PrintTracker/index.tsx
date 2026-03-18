@@ -1,20 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { getChunks, getProgress, updateChunkStatus } from "../../lib/api";
+import { ChunkInfo, ProgressResponse, getChunks, getProgress, updateChunkStatus } from "../../lib/api";
 
 type ChunkStatus = "queued" | "printing" | "done";
-
-type ChunkSummary = {
-  id: string;
-  status: ChunkStatus;
-  estimated_time_seconds: number;
-  filament_grams: number;
-  thumbnail_url?: string;
-};
-
-type ProgressSummary = {
-  total_time_seconds: number;
-  completed_time_seconds: number;
-};
 
 type Props = {
   jobId: string | null;
@@ -42,11 +29,9 @@ function getNextStatus(status: ChunkStatus): ChunkStatus {
 }
 
 export function PrintTracker({ jobId }: Props) {
-  const [chunks, setChunks] = useState<ChunkSummary[]>([]);
-  const [progress, setProgress] = useState<ProgressSummary | null>(null);
-  const [printingStartTime, setPrintingStartTime] = useState<number | null>(
-    null,
-  );
+  const [chunks, setChunks] = useState<ChunkInfo[]>([]);
+  const [progress, setProgress] = useState<ProgressResponse | null>(null);
+  const [printingStartTime, setPrintingStartTime] = useState<number | null>(null);
   const [now, setNow] = useState<number>(() => Date.now());
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,13 +53,13 @@ export function PrintTracker({ jobId }: Props) {
         if (cancelled) return;
 
         if (chunksResult.status === "fulfilled") {
-          setChunks(chunksResult.value as ChunkSummary[]);
+          setChunks(chunksResult.value);
         } else {
           setError("Failed to load chunks.");
         }
 
         if (progressResult.status === "fulfilled") {
-          setProgress(progressResult.value as ProgressSummary);
+          setProgress(progressResult.value);
         }
 
         setIsLoading(false);
@@ -97,7 +82,7 @@ export function PrintTracker({ jobId }: Props) {
 
     const intervalId = window.setInterval(async () => {
       try {
-        const latest = (await getProgress(jobId)) as ProgressSummary;
+        const latest = await getProgress(jobId);
         setProgress(latest);
       } catch {
         // ignore polling errors; a future poll may succeed
@@ -130,11 +115,7 @@ export function PrintTracker({ jobId }: Props) {
   }, [chunks, printingStartTime]);
 
   const totalEstimatedSeconds = useMemo(
-    () =>
-      chunks.reduce(
-        (sum, chunk) => sum + (chunk.estimated_time_seconds || 0),
-        0,
-      ),
+    () => chunks.reduce((sum, chunk) => sum + chunk.estimated_minutes * 60, 0),
     [chunks],
   );
 
@@ -142,32 +123,30 @@ export function PrintTracker({ jobId }: Props) {
     () =>
       chunks
         .filter((c) => c.status === "done")
-        .reduce(
-          (sum, chunk) => sum + (chunk.estimated_time_seconds || 0),
-          0,
-        ),
+        .reduce((sum, chunk) => sum + chunk.estimated_minutes * 60, 0),
     [chunks],
   );
 
   const percentComplete = useMemo(() => {
+    if (progress) return progress.pct_complete;
     if (!totalEstimatedSeconds) return 0;
     return Math.min(100, (doneEstimatedSeconds / totalEstimatedSeconds) * 100);
-  }, [doneEstimatedSeconds, totalEstimatedSeconds]);
+  }, [progress, doneEstimatedSeconds, totalEstimatedSeconds]);
 
   const elapsedSeconds = useMemo(() => {
-    if (progress && progress.completed_time_seconds != null) {
-      return progress.completed_time_seconds;
+    if (progress) {
+      return (progress.pct_complete / 100) * totalEstimatedSeconds;
     }
     if (printingStartTime) {
       return (now - printingStartTime) / 1000;
     }
     return 0;
-  }, [progress, printingStartTime, now]);
+  }, [progress, totalEstimatedSeconds, printingStartTime, now]);
 
   const remainingSeconds = useMemo(() => {
-    if (!totalEstimatedSeconds) return 0;
+    if (progress) return progress.estimated_remaining_minutes * 60;
     return Math.max(0, totalEstimatedSeconds - elapsedSeconds);
-  }, [totalEstimatedSeconds, elapsedSeconds]);
+  }, [progress, totalEstimatedSeconds, elapsedSeconds]);
 
   if (!jobId) return null;
 
@@ -228,9 +207,10 @@ export function PrintTracker({ jobId }: Props) {
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {chunks.map((chunk) => {
+              const chunkStatus = chunk.status as ChunkStatus;
               const onClick = async () => {
                 if (!jobId) return;
-                const previousStatus = chunk.status;
+                const previousStatus = chunkStatus;
                 const nextStatus = getNextStatus(previousStatus);
 
                 setChunks((current) =>
@@ -256,16 +236,16 @@ export function PrintTracker({ jobId }: Props) {
               };
 
               const badgeStyles =
-                chunk.status === "queued"
+                chunkStatus === "queued"
                   ? "bg-gray-100 text-gray-700"
-                  : chunk.status === "printing"
+                  : chunkStatus === "printing"
                     ? "bg-amber-100 text-amber-800"
                     : "bg-emerald-100 text-emerald-800";
 
               const badgeLabel =
-                chunk.status === "queued"
+                chunkStatus === "queued"
                   ? "Queued"
-                  : chunk.status === "printing"
+                  : chunkStatus === "printing"
                     ? "Printing"
                     : "Done";
 
@@ -277,18 +257,9 @@ export function PrintTracker({ jobId }: Props) {
                   className="flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
                 >
                   <div className="relative h-24 w-full bg-gray-100">
-                    {chunk.thumbnail_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={chunk.thumbnail_url}
-                        alt={`Chunk ${chunk.id} preview`}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[11px] font-medium uppercase tracking-wide text-gray-400">
-                        No preview
-                      </div>
-                    )}
+                    <div className="flex h-full w-full items-center justify-center text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                      No preview
+                    </div>
                     <span
                       className={`absolute right-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${badgeStyles}`}
                     >
@@ -302,10 +273,8 @@ export function PrintTracker({ jobId }: Props) {
                       </span>
                     </div>
                     <div className="mt-1 flex items-center justify-between text-[11px] text-gray-600">
-                      <span>
-                        {formatDuration(chunk.estimated_time_seconds || 0)}
-                      </span>
-                      <span>{chunk.filament_grams}g filament</span>
+                      <span>{formatDuration(chunk.estimated_minutes * 60)}</span>
+                      <span>{chunk.filament_grams.toFixed(1)}g filament</span>
                     </div>
                   </div>
                 </button>
@@ -317,4 +286,3 @@ export function PrintTracker({ jobId }: Props) {
     </section>
   );
 }
-
