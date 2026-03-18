@@ -24,8 +24,10 @@ import trimesh
 try:
     # manifold3d Python bindings are expected to be available in the environment.
     import manifold3d as _manifold  # type: ignore[import]
+    from manifold3d import OpType as _OpType  # type: ignore[import]
 except ImportError:  # pragma: no cover - runtime environment detail
     _manifold = None  # type: ignore[assignment]
+    _OpType = None  # type: ignore[assignment]
 
 
 MAX_BUILD_CUBE_MM = 170.0
@@ -164,6 +166,30 @@ class ChunkEngine:
             edges[2],
         )
 
+    @staticmethod
+    def _clip_mesh_to_box(
+        mesh: trimesh.Trimesh,
+        x0: float, y0: float, z0: float,
+        x1: float, y1: float, z1: float,
+    ) -> trimesh.Trimesh:
+        """Clip *mesh* to an axis-aligned box using six plane slices."""
+        result = mesh
+        planes = [
+            ([1, 0, 0], [x0, 0, 0]),   # x >= x0
+            ([-1, 0, 0], [x1, 0, 0]),   # x <= x1
+            ([0, 1, 0], [0, y0, 0]),     # y >= y0
+            ([0, -1, 0], [0, y1, 0]),    # y <= y1
+            ([0, 0, 1], [0, 0, z0]),     # z >= z0
+            ([0, 0, -1], [0, 0, z1]),    # z <= z1
+        ]
+        for normal, point in planes:
+            result = trimesh.intersections.slice_mesh_plane(
+                result, normal, point
+            )
+            if result.is_empty:
+                return result
+        return result
+
     def _slice_into_chunks(
         self,
         mesh: trimesh.Trimesh,
@@ -171,11 +197,6 @@ class ChunkEngine:
         grid_counts: Tuple[int, int, int],
         grid_edges: Tuple[np.ndarray, np.ndarray, np.ndarray],
     ) -> List[Chunk]:
-        if _manifold is None:
-            raise RuntimeError(
-                "manifold3d is required for boolean chunking but is not installed"
-            )
-
         mins, maxs = model_bounds
         chunks: List[Chunk] = []
 
@@ -185,28 +206,15 @@ class ChunkEngine:
         # Small epsilon to classify interior cut faces.
         eps = 1e-5
 
-        # Convert base mesh to manifold representation once.
-        base = _manifold.Mesh(mesh.vertices, mesh.faces)  # type: ignore[attr-defined]
-
         for i in range(nx):
-            x0, x1 = x_edges[i], x_edges[i + 1]
+            x0, x1 = float(x_edges[i]), float(x_edges[i + 1])
             for j in range(ny):
-                y0, y1 = y_edges[j], y_edges[j + 1]
+                y0, y1 = float(y_edges[j]), float(y_edges[j + 1])
                 for k in range(nz):
-                    z0, z1 = z_edges[k], z_edges[k + 1]
+                    z0, z1 = float(z_edges[k]), float(z_edges[k + 1])
 
-                    box = _manifold.Box(
-                        [x0, y0, z0],
-                        [x1, y1, z1],
-                    )  # type: ignore[attr-defined]
-                    cell = base & box
-                    if cell.num_triangles() == 0:  # type: ignore[attr-defined]
-                        continue
-
-                    cell_trimesh = trimesh.Trimesh(
-                        vertices=np.asarray(cell.vertices),  # type: ignore[attr-defined]
-                        faces=np.asarray(cell.triangles),  # type: ignore[attr-defined]
-                        process=True,
+                    cell_trimesh = self._clip_mesh_to_box(
+                        mesh, x0, y0, z0, x1, y1, z1,
                     )
                     if cell_trimesh.is_empty:
                         continue

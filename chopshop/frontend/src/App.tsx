@@ -2,6 +2,7 @@ import { useState } from "react";
 import { UploadView } from "./components/UploadView";
 import { SplitView } from "./components/SplitView";
 import { PrintTracker } from "./components/PrintTracker";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 type View = "upload" | "split" | "track";
 
@@ -48,6 +49,7 @@ function App() {
         </header>
 
         <main className="flex-1">
+          <ErrorBoundary>
           {view === "upload" && (
             <UploadView
               onUploaded={(id) => {
@@ -66,6 +68,7 @@ function App() {
             />
           )}
           {view === "track" && <PrintTracker jobId={modelId} />}
+          </ErrorBoundary>
         </main>
       </div>
     </div>

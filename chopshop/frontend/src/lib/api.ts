@@ -29,30 +29,53 @@ export type ProgressResponse = {
   estimated_remaining_minutes: number;
 };
 
+function networkError(cause: unknown): Error {
+  return new Error(
+    `Cannot reach the backend — is it running on port 8000? (${cause instanceof Error ? cause.message : String(cause)})`,
+  );
+}
+
+async function httpError(res: Response, fallback: string): Promise<Error> {
+  try {
+    const body = await res.json();
+    if (typeof body.detail === "string") return new Error(body.detail);
+  } catch {
+    // ignore parse errors
+  }
+  return new Error(`${fallback}: ${res.status}`);
+}
+
 export async function uploadModel(file: File): Promise<UploadResponse> {
   const form = new FormData();
   form.append("file", file);
 
-  const res = await fetch(`${API_BASE}/upload`, {
-    method: "POST",
-    body: form,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/upload`, { method: "POST", body: form });
+  } catch (cause) {
+    throw networkError(cause);
+  }
 
   if (!res.ok) {
-    throw new Error(`Upload failed: ${res.status}`);
+    throw await httpError(res, "Upload failed");
   }
 
   return (await res.json()) as UploadResponse;
 }
 
 export async function splitModel(modelId: string): Promise<SplitResult> {
-  const res = await fetch(
-    `${API_BASE}/split/${encodeURIComponent(modelId)}`,
-    { method: "POST" },
-  );
+  let res: Response;
+  try {
+    res = await fetch(
+      `${API_BASE}/split/${encodeURIComponent(modelId)}`,
+      { method: "POST" },
+    );
+  } catch (cause) {
+    throw networkError(cause);
+  }
 
   if (!res.ok) {
-    throw new Error(`Split failed: ${res.status}`);
+    throw await httpError(res, "Split failed");
   }
 
   return (await res.json()) as SplitResult;

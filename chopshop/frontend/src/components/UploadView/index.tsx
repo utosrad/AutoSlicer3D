@@ -1,19 +1,16 @@
-import { useCallback, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Canvas, useFrame, useThree, useLoader } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { Color, Mesh, PerspectiveCamera, Vector3 } from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { uploadModel } from "../../lib/api";
+import { ErrorBoundary } from "../ErrorBoundary";
 
 type Props = {
   onUploaded: (modelId: string) => void;
 };
 
 type DragState = "idle" | "active";
-
-type ModelPreviewProps = {
-  file: File | null;
-};
 
 function FitCameraToObject({ mesh }: { mesh: Mesh | null }) {
   const { camera } = useThree();
@@ -48,31 +45,13 @@ function BuildVolumeBox() {
   );
 }
 
-function UploadedModel({ file }: ModelPreviewProps) {
-  const [objectUrl, setObjectUrl] = useState<string | null>(null);
-
-  useMemo(() => {
-    if (!file) {
-      setObjectUrl(null);
-      return undefined;
-    }
-    const url = URL.createObjectURL(file);
-    setObjectUrl(url);
-    return () => {
-      URL.revokeObjectURL(url);
-    };
-  }, [file]);
-
-  const geometry = useLoader(
-    STLLoader,
-    objectUrl ?? "data:application/octet-stream;base64,",
-  );
+// UploadedModel receives a ready blob URL — never null, never a fake fallback.
+function UploadedModel({ url }: { url: string }) {
+  const geometry = useLoader(STLLoader, url);
   const [meshRef, setMeshRef] = useState<Mesh | null>(null);
 
   useMemo(() => {
-    if (!geometry.boundingBox) {
-      geometry.computeBoundingBox();
-    }
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
   }, [geometry]);
 
   const scale = useMemo(() => {
@@ -81,8 +60,7 @@ function UploadedModel({ file }: ModelPreviewProps) {
     geometry.boundingBox.getSize(size);
     const maxDim = Math.max(size.x, size.y, size.z);
     if (maxDim === 0) return 1;
-    const target = 140;
-    return target / maxDim;
+    return 140 / maxDim;
   }, [geometry]);
 
   return (
@@ -110,16 +88,29 @@ function UploadedModel({ file }: ModelPreviewProps) {
 
 export function UploadView({ onUploaded }: Props) {
   const [file, setFile] = useState<File | null>(null);
+  const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [dragState, setDragState] = useState<DragState>("idle");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  // Blob URL is created/revoked here — never inside a render-phase hook.
+  useEffect(() => {
+    if (!file) {
+      setObjectUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setObjectUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [file]);
+
   const handleFiles = useCallback((files: FileList | null) => {
     if (!files || files.length === 0) return;
     const next = files[0];
-    const nameLower = next.name.toLowerCase();
-    if (!nameLower.endsWith(".stl")) {
+    if (!next.name.toLowerCase().endsWith(".stl")) {
       setError("Only .stl files are supported right now.");
       setFile(null);
       return;
@@ -143,9 +134,7 @@ export function UploadView({ onUploaded }: Props) {
   const onDragOver = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.stopPropagation();
-    if (dragState !== "active") {
-      setDragState("active");
-    }
+    if (dragState !== "active") setDragState("active");
   };
 
   const onDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
@@ -209,24 +198,36 @@ export function UploadView({ onUploaded }: Props) {
           </label>
         </div>
 
-        <div className="relative overflow-hidden rounded-lg border border-gray-700 bg-black/60">
-          <Canvas
-            camera={{ position: [0, 0, 300], fov: 45 }}
-            shadows
-            className="h-full w-full"
-          >
-            <color attach="background" args={["#020617"]} />
-            <ambientLight intensity={0.3} />
-            <directionalLight
-              position={[100, 150, 200]}
-              intensity={0.9}
-              castShadow
-            />
-            <BuildVolumeBox />
-            {file && <UploadedModel file={file} />}
-            <OrbitControls makeDefault />
-          </Canvas>
-        </div>
+        <ErrorBoundary
+          fallback={
+            <div className="flex h-full items-center justify-center rounded-lg border border-gray-700 bg-black/60 text-xs text-gray-400">
+              3D preview unavailable for this file.
+            </div>
+          }
+        >
+          <div className="relative overflow-hidden rounded-lg border border-gray-700 bg-black/60">
+            <Canvas
+              camera={{ position: [0, 0, 300], fov: 45 }}
+              shadows
+              className="h-full w-full"
+            >
+              <color attach="background" args={["#020617"]} />
+              <ambientLight intensity={0.3} />
+              <directionalLight
+                position={[100, 150, 200]}
+                intensity={0.9}
+                castShadow
+              />
+              <BuildVolumeBox />
+              {objectUrl && (
+                <Suspense fallback={null}>
+                  <UploadedModel url={objectUrl} />
+                </Suspense>
+              )}
+              <OrbitControls makeDefault />
+            </Canvas>
+          </div>
+        </ErrorBoundary>
       </div>
 
       <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -248,4 +249,3 @@ export function UploadView({ onUploaded }: Props) {
     </div>
   );
 }
-

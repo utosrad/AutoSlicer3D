@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Canvas, useLoader } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
+import { ErrorBoundary } from "../ErrorBoundary";
 import { Color, Vector3 } from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
-import { ChunkInfo, SplitResult, getChunks, splitModel } from "../../lib/api";
+import { ChunkInfo, SplitResult, splitModel } from "../../lib/api";
 
 type Props = {
   modelId: string | null;
@@ -81,10 +82,8 @@ export function SplitView({ modelId, onStartPrinting }: Props) {
         const splitResult = await splitModel(modelId);
         if (cancelled) return;
         setSplit(splitResult);
-        const chunkList = await getChunks(modelId);
-        if (cancelled) return;
-        setChunks(chunkList);
-        setSelectedChunkId(chunkList[0]?.id ?? null);
+        setChunks(splitResult.chunks);
+        setSelectedChunkId(splitResult.chunks[0]?.id ?? null);
         setState("ready");
       } catch (e) {
         if (cancelled) return;
@@ -126,38 +125,48 @@ export function SplitView({ modelId, onStartPrinting }: Props) {
       </div>
 
       <div className="grid min-h-[520px] flex-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
-        <div className="relative overflow-hidden rounded-lg border border-gray-700 bg-black/60">
-          <Canvas
-            camera={{ position: [0, 0, 260], fov: 45 }}
-            shadows
-            className="h-full w-full"
-          >
-            <color attach="background" args={["#020617"]} />
-            <ambientLight intensity={0.3} />
-            <directionalLight
-              position={[120, 150, 200]}
-              intensity={0.9}
-              castShadow
-            />
-            {chunks.map((chunk, index) => (
-              <ChunkMesh
-                key={chunk.id}
-                chunk={chunk}
-                index={index}
-                isSelected={chunk.id === selectedChunk?.id}
-                onSelect={() => setSelectedChunkId(chunk.id)}
-              />
-            ))}
-            <OrbitControls makeDefault />
-          </Canvas>
-          {state === "splitting" && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
-              <p className="rounded-md bg-gray-900/80 px-4 py-2 text-sm text-gray-100">
-                Splitting model into chunks…
-              </p>
+        <ErrorBoundary
+          fallback={
+            <div className="flex min-h-[520px] items-center justify-center rounded-lg border border-gray-700 bg-black/60 text-xs text-gray-400">
+              3D preview unavailable.
             </div>
-          )}
-        </div>
+          }
+        >
+          <div className="relative overflow-hidden rounded-lg border border-gray-700 bg-black/60">
+            <Canvas
+              camera={{ position: [0, 0, 260], fov: 45 }}
+              shadows
+              className="h-full w-full"
+            >
+              <color attach="background" args={["#020617"]} />
+              <ambientLight intensity={0.3} />
+              <directionalLight
+                position={[120, 150, 200]}
+                intensity={0.9}
+                castShadow
+              />
+              <Suspense fallback={null}>
+                {chunks.map((chunk, index) => (
+                  <ChunkMesh
+                    key={chunk.id}
+                    chunk={chunk}
+                    index={index}
+                    isSelected={chunk.id === selectedChunk?.id}
+                    onSelect={() => setSelectedChunkId(chunk.id)}
+                  />
+                ))}
+              </Suspense>
+              <OrbitControls makeDefault />
+            </Canvas>
+            {state === "splitting" && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
+                <p className="rounded-md bg-gray-900/80 px-4 py-2 text-sm text-gray-100">
+                  Splitting model into chunks…
+                </p>
+              </div>
+            )}
+          </div>
+        </ErrorBoundary>
 
         <aside className="flex flex-col gap-3 rounded-lg border border-gray-700 bg-slate-900/80 p-4 text-sm text-gray-100">
           <div className="flex flex-col gap-1 border-b border-gray-700 pb-3">

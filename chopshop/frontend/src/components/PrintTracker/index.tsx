@@ -152,35 +152,35 @@ export function PrintTracker({ jobId }: Props) {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="rounded-lg border border-gray-700 bg-slate-900/80 p-4">
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-gray-900">
+          <h2 className="text-sm font-semibold text-white">
             Overall progress
           </h2>
-          <span className="text-xs font-medium text-gray-600">
+          <span className="text-xs font-medium text-gray-300">
             {percentComplete.toFixed(0)}%
           </span>
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
+        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-700">
           <div
             className="h-full rounded-full bg-emerald-500 transition-[width] duration-500 ease-out"
             style={{ width: `${percentComplete}%` }}
           />
         </div>
-        <div className="mt-3 grid grid-cols-3 gap-2 text-xs text-gray-700">
+        <div className="mt-3 grid grid-cols-3 gap-2 text-xs text-gray-300">
           <div>
-            <div className="font-medium text-gray-500">Total</div>
-            <div className="font-semibold">
+            <div className="font-medium text-gray-400">Total</div>
+            <div className="font-semibold text-gray-100">
               {formatDuration(totalEstimatedSeconds)}
             </div>
           </div>
           <div>
-            <div className="font-medium text-gray-500">Elapsed</div>
-            <div className="font-semibold">{formatDuration(elapsedSeconds)}</div>
+            <div className="font-medium text-gray-400">Elapsed</div>
+            <div className="font-semibold text-gray-100">{formatDuration(elapsedSeconds)}</div>
           </div>
           <div>
-            <div className="font-medium text-gray-500">Remaining</div>
-            <div className="font-semibold">
+            <div className="font-medium text-gray-400">Remaining</div>
+            <div className="font-semibold text-gray-100">
               {formatDuration(remainingSeconds)}
             </div>
           </div>
@@ -188,20 +188,20 @@ export function PrintTracker({ jobId }: Props) {
       </div>
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <div className="rounded-md border border-red-500/60 bg-red-950/60 px-3 py-2 text-xs text-red-200">
           {error}
         </div>
       )}
 
-      <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="rounded-lg border border-gray-700 bg-slate-900/80 p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-gray-900">Chunks</h3>
+          <h3 className="text-sm font-semibold text-white">Chunks</h3>
           {isLoading && (
-            <span className="text-xs text-gray-500">Loading chunks…</span>
+            <span className="text-xs text-gray-400">Loading chunks...</span>
           )}
         </div>
         {chunks.length === 0 && !isLoading ? (
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-gray-400">
             No chunks available for this job yet.
           </p>
         ) : (
@@ -237,10 +237,10 @@ export function PrintTracker({ jobId }: Props) {
 
               const badgeStyles =
                 chunkStatus === "queued"
-                  ? "bg-gray-100 text-gray-700"
+                  ? "bg-slate-700 text-gray-300"
                   : chunkStatus === "printing"
-                    ? "bg-amber-100 text-amber-800"
-                    : "bg-emerald-100 text-emerald-800";
+                    ? "bg-amber-900/80 text-amber-200"
+                    : "bg-emerald-900/80 text-emerald-200";
 
               const badgeLabel =
                 chunkStatus === "queued"
@@ -254,10 +254,10 @@ export function PrintTracker({ jobId }: Props) {
                   key={chunk.id}
                   type="button"
                   onClick={onClick}
-                  className="flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                  className="flex flex-col overflow-hidden rounded-lg border border-gray-700 bg-slate-800/80 text-left transition hover:-translate-y-0.5 hover:border-emerald-500/60 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
                 >
-                  <div className="relative h-24 w-full bg-gray-100">
-                    <div className="flex h-full w-full items-center justify-center text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                  <div className="relative h-24 w-full bg-slate-900/60">
+                    <div className="flex h-full w-full items-center justify-center text-[11px] font-medium uppercase tracking-wide text-gray-500">
                       No preview
                     </div>
                     <span
@@ -268,11 +268,11 @@ export function PrintTracker({ jobId }: Props) {
                   </div>
                   <div className="flex flex-1 flex-col gap-1 p-3">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-gray-900">
+                      <span className="font-semibold text-gray-100">
                         Chunk {chunk.id}
                       </span>
                     </div>
-                    <div className="mt-1 flex items-center justify-between text-[11px] text-gray-600">
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-gray-400">
                       <span>{formatDuration(chunk.estimated_minutes * 60)}</span>
                       <span>{chunk.filament_grams.toFixed(1)}g filament</span>
                     </div>
